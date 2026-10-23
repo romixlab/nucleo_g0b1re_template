@@ -14,6 +14,11 @@ default:
 setup *args:
     uv run scripts/setup.py {{args}}
 
+# Turn on the project's git hooks in .githooks/ (the API check before a commit), after the hooks already there;
+# `--check` reports, `--remove` puts the old ones back (`just setup` runs it too)
+hooks *args:
+    uv run scripts/hooks.py {{args}}
+
 # Host tests (the workspace; the Python module's tests: `just test-py`)
 test *flags:
     cargo test --workspace --locked {{flags}}

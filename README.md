@@ -64,7 +64,7 @@ installed (Windows: `winget install Casey.Just` and
 `winget install astral-sh.uv`):
 
 ```sh
-just setup               # rustup, the thumbv6m-none-eabi target, probe-rs, flip-link, cnt, ww, boardmap
+just setup               # rustup, the thumbv6m-none-eabi target, probe-rs, flip-link, cnt, ww, boardmap, git hooks
 just setup --check       # only report what is missing
 ```
 
@@ -79,6 +79,12 @@ packages (a C compiler, git, curl; on Windows the MSVC build tools), the udev ru
 Linux ([probe-rs](https://probe.rs/docs/getting-started/probe-setup/)) and ST's ST-LINK driver on Windows.
 `just setup --root` runs them too, each shown first; `--no-probe` leaves out the probe's udev rule or driver (a build
 server), `--skip TOOL` leaves out one step.
+
+The last step turns on the project's git hooks (`just hooks`, see [Changing the API](#changing-the-api)): for each
+hook in `.githooks/` it puts a small hook into `.git/hooks/` that first runs the hook that was there before (kept as
+`<name>.chained`) and then the tracked one, so hooks you or other tools installed keep working. It does not set
+`core.hooksPath`; when that is set already, it prints the line to add to the hooks there. `just hooks --remove` takes
+them out again and puts the old hooks back.
 
 ## Run
 
@@ -154,7 +160,7 @@ The flow:
 
 1. Change the trait in `nucleo_g0b1re_api/src/lib.rs` and bump the crate's version; `just api-check` runs the check
    on its own (`just test` and CI run it too).
-2. Commit. With git's hooks path set (`just setup` does it), `.githooks/pre-commit` runs `just api-check` whenever
+2. Commit. With the hooks on (`just setup` or `just hooks`), `.githooks/pre-commit` runs `just api-check` whenever
    the commit touches `nucleo_g0b1re_api/` and refuses the commit while the check fails. `git commit --no-verify`
    skips it for a work-in-progress commit; CI still checks.
 3. When the version is released (flashed to boards, a host tool shipped), record it with `just api-save`
