@@ -14,6 +14,11 @@ All notable changes to this project are documented here. The format follows
   installer scripts it fetches and runs; steps that need root are printed, `--root` runs them; `just setup --check`
   reports what is missing, also as a CI job. On Windows `just`
   runs the recipes with cmd, so Git's sh need not be on PATH, and `just install` uses cargo install.
+- API evolution check: `nucleo_g0b1re_api/api_snapshots/` holds the snapshot of the released 0.1.0, and a test of
+  the API crate (WireWeaver's `wire_weaver_evolution`, strict) fails when the API changes without the version bump
+  the change needs, naming the version to use. `just api-check` runs it, `just test` and CI too; `just api-save`
+  records a release; `.githooks/pre-commit` (on after `just setup`) refuses a commit that touches the API crate while
+  the check fails. `just rename` saves the renamed crate's first snapshot. README: Changing the API.
 
 ## [0.1.2] - 2026-10-23
 
