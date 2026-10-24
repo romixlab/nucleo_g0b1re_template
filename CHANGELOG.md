@@ -22,6 +22,13 @@ All notable changes to this project are documented here. The format follows
   `core.hooksPath` alone. `just rename` saves the renamed crate's first snapshot. README: Changing the API.
 - CI uses `actions/checkout@v5` (v4 runs on the deprecated Node 20).
 
+### Fixed
+
+- The firmware's cargo runner and every recipe that uses the probe (`just run`, `just cnt`, `just flash`, `just
+  attach`) take only the Nucleo-64's own ST-LINK/V2-1 (`--probe 0483:374b`), never another probe on the PC: with
+  only someone else's probe attached, `cargo run` flashed this firmware onto that board. With two Nucleos,
+  `G0B1RE_PROBE=SERIAL` (in the environment or in `.env`) picks one.
+
 ## [0.1.2] - 2026-10-23
 
 ### Added
