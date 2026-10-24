@@ -8,6 +8,10 @@
 //! 0.2 puts the device contract under `device` (`Device`, the same tree as Donguru and B135): firmware, last reset,
 //! board, unique id, label, counters, log, variant, settings, boot control and the update node. Generic host tools
 //! (`ww info`, `ww counters`, `ww log`, `ww dfu`) find it there.
+//!
+//! 0.3 adds `leds` (`ww_indication::Indication`: mode, brightness, identify; LD4 breathes by default) and `clock`
+//! (`ww_timebase::Clock` with the `host_sync` group: a host steers the board onto UTC, so two boards breathe in
+//! phase). `led_on` / `led_off` stay: LD4 solid on, off.
 #![no_std]
 
 use wire_weaver::prelude::*;
@@ -15,14 +19,23 @@ use wire_weaver::prelude::*;
 /// nucleo_g0b1re device
 #[ww_api_root]
 pub trait NucleoG0b1reApi {
-    /// Turn the LED on
+    /// LD4 solid on (`leds` shows it until another mode)
     fn led_on();
-    /// Turn the LED off
+    /// LD4 off (`leds` shows it until another mode)
     fn led_off();
 
     /// Device contract: firmware, last reset, board, ids, label, counters, log, variant, settings, boot, update node
     #[since = "0.2.0"]
     ww_impl!(device: Device);
+
+    /// LD4 as one indication: global mode, brightness, identify. It breathes by default, in phase with other boards
+    /// once `clock` is steered.
+    #[since = "0.3.0"]
+    ww_impl!(leds: ww_indication::Indication);
+    /// Device clock: local time (U32 µs, wraps every 71.6 minutes), a host's steer points onto UTC (`host_sync`).
+    /// No sync line.
+    #[since = "0.3.0"]
+    ww_impl!(clock: ww_timebase::Clock);
 }
 
 /// The device contract: what every WireWeaver device answers, so generic host tools (`ww info`, `ww log`) work.
