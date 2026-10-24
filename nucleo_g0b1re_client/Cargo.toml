@@ -15,3 +15,5 @@ wire_weaver.workspace = true
 wire_weaver_client.workspace = true
 ww_firmware_info.workspace = true
 ww_user_info.workspace = true
+ww_pin_diag.workspace = true
+ww_gpio.workspace = true

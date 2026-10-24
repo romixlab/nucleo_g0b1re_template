@@ -3,6 +3,7 @@
 
 mod init;
 mod last_reset;
+mod pins;
 mod settings;
 mod ww;
 
@@ -70,9 +71,12 @@ async fn main(spawner: embassy_executor::Spawner) {
     info!("label: {}", settings.get().label);
 
     let led = Output::new(p.PA5, Level::Low, Speed::Low);
+    // every free pin, for `pins` (src/pins.rs): take a pin out of its list there to use it here
+    let pins = pins::Pins::new(pins::take!(p));
 
     let state = ww::ServerState {
         led,
+        pins,
         last_reset,
         settings,
     };

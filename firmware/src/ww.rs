@@ -6,7 +6,7 @@
 //! and data the implementations need. See https://github.com/vhrdtech/wire_weaver (`docs/`, `examples_mcu/`).
 
 use cnt::cnt;
-use defmt::{info, unwrap};
+use defmt::{info, unwrap, warn};
 use embassy_executor::Spawner;
 use embassy_futures::select::{Either, select};
 use embassy_stm32::gpio::Output;
@@ -16,10 +16,11 @@ use static_cell::StaticCell;
 use wire_weaver::prelude::*;
 use wire_weaver::{MessageSink, WireWeaverAsyncApiBackend};
 use ww_device::rtt::{RttBuffers, RttConfig, RttServer, rtt_server};
-use ww_device::{EmbassyClock, LinkConfig};
+use ww_device::{EmbassyClock, LinkConfig, LinkEvent};
 use ww_error::CommonError;
 use ww_firmware_info::ResetRecord;
 use ww_firmware_info::{BUILD_ID_MAX_LEN, FirmwareSummary};
+use ww_pin_diag::{Level, PinDiagError, Point, PointState};
 use ww_settings::shrink_wrap::ArrayString;
 use ww_user_info::{MAX_NAME_LEN, UserInfoCaps, UserInfoError};
 
@@ -34,6 +35,8 @@ pub struct ServerState {
     pub last_reset: bedrock_crash::Snapshot,
     /// Settings in flash (src/settings.rs)
     pub settings: crate::settings::SettingsStore,
+    /// The free pins (src/pins.rs)
+    pub pins: crate::pins::Pins,
 }
 
 // Implementations of the NucleoG0b1reApi methods. `method_model = "_=immediate"`: they return a result right away
@@ -73,6 +76,49 @@ impl server_impl::NucleoG0b1reApiConsts for ServerState {
     fn firmware_build_id(&self) -> MaxLen<RefVec<'_, u8>, BUILD_ID_MAX_LEN> {
         MaxLen::new_unchecked(RefVec::new_bytes(ww_firmware_info::build_id()))
     }
+
+    // ww_pin_diag::PinDiag (`pins`): the free pins, from the table in src/pins.rs
+    fn pins_points(&self) -> RefVec<'_, Point<'_>> {
+        RefVec::Slice {
+            slice: crate::pins::POINTS,
+        }
+    }
+}
+
+// ww_pin_diag::PinDiag (`pins`): raw access to the free pins (src/pins.rs). A refusal is counted and logged.
+impl ServerState {
+    async fn pins_set(
+        &mut self,
+        _cx: &mut Context<'_, impl EventOut>,
+        point: u16,
+        state: PointState,
+    ) -> RpcResult<Result<(), PinDiagError<'_>>> {
+        Ready(
+            self.pins
+                .set(point, state)
+                .inspect_err(|e| refused(point, e)),
+        )
+    }
+
+    async fn pins_read(
+        &mut self,
+        _cx: &mut Context<'_, impl EventOut>,
+        point: u16,
+    ) -> RpcResult<Result<Level, PinDiagError<'_>>> {
+        Ready(self.pins.read(point).inspect_err(|e| refused(point, e)))
+    }
+
+    async fn pins_release_all(&mut self, _cx: &mut Context<'_, impl EventOut>) -> RpcResult<()> {
+        if self.pins.release_all() {
+            info!("pins released");
+        }
+        Ready(())
+    }
+}
+
+fn refused(point: u16, e: &PinDiagError<'_>) {
+    cnt!(pin_requests_refused: u32);
+    warn!("pins: point {} refused: {}", point, e);
 }
 
 // ww_firmware_info::LastReset (`last_reset`): why the device last reset, and the crash record after a fault or panic.
@@ -137,7 +183,7 @@ mod server_impl {
         method_model = "_=immediate",
         property_model = "_=get_set",
         introspect = "with_docs",
-        const_model = "BUILD_ID=fn",
+        const_model = "BUILD_ID|POINTS=fn",
         omit = ["firmware.BUILD_RECORD", "label.notes"],
     );
 }
@@ -188,7 +234,12 @@ async fn server_task(mut server: RttServer<'static, EmbassyClock>, mut state: Se
         // also while no host is connected: a change made just before it left still reaches the flash
         match select(server.wait(), Timer::at(state.settings.due_at())).await {
             Either::First(ready) => {
-                server.handle(ready, &mut state).await;
+                // a host that disconnects or goes silent gives the pins back too
+                if let Some(LinkEvent::Down(reason)) = server.handle(ready, &mut state).await
+                    && state.pins.release_all()
+                {
+                    info!("pins released: link down ({})", reason);
+                }
             }
             Either::Second(()) => state.settings.persist_if_due().await,
         }

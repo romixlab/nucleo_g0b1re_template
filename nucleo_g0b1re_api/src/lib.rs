@@ -22,4 +22,7 @@ pub trait NucleoG0b1reApi {
     ww_impl!(last_reset: ww_firmware_info::LastReset);
     /// Name the user gives this unit, kept in flash
     ww_impl!(label: ww_user_info::UserInfo);
+    /// Raw access to the pins the board leaves free (docs/board/nucleo_g0b1re-pins.md), for bring-up and pin tests
+    /// (`ww pins tui`): one program at a time, every pin given back when it lets go or disconnects
+    ww_impl!(pins: ww_pin_diag::PinDiag);
 }
