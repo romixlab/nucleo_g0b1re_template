@@ -10,7 +10,9 @@ use wire_weaver::prelude::*;
 use ww_error::CommonError;
 use ww_si::ww_numeric::NumericValue;
 use ww_si::{Prefix, Second};
-use ww_timebase::{ClockError, ClockInfo, DateTime, SteerPoint, SyncConfig, SyncSource, SyncStatus};
+use ww_timebase::{
+    ClockError, ClockInfo, DateTime, SteerPoint, SyncConfig, SyncSource, SyncStatus,
+};
 
 /// Local or shared time as `clock` writes it: `U32` microseconds, wrapping every 71.6 minutes (Cortex-M0+, no
 /// 64-bit `ww_numeric`). `now()` and `info()` use it too, so `time_map` and `sync_status` come in the same prefix
@@ -76,7 +78,11 @@ impl ServerState {
         _cx: &mut Context<'_, impl EventOut>,
         config: SyncConfig,
     ) -> RpcResult<Result<(), ClockError<'_>>> {
-        Ready(self.clock.server.configure_sync(config, ClockServer::NO_LINE))
+        Ready(
+            self.clock
+                .server
+                .configure_sync(config, ClockServer::NO_LINE),
+        )
     }
 
     pub(super) fn clock_sync_config(

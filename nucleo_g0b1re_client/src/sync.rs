@@ -35,7 +35,9 @@ impl Nucleo {
     pub async fn set_leds_mode(&self, mode: Mode) -> Result<()> {
         let item = "Indication::mode";
         let w = self.raw.leds().write_mode(mode);
-        w.write().await.map_err(|source| Error::Link { item, source })
+        w.write()
+            .await
+            .map_err(|source| Error::Link { item, source })
     }
 
     /// LD4's peak brightness (RAM only, `Normal` after a reset).
@@ -46,7 +48,9 @@ impl Nucleo {
     pub async fn set_brightness(&self, brightness: Brightness) -> Result<()> {
         let item = "Indication::brightness";
         let w = self.raw.leds().write_brightness(brightness);
-        w.write().await.map_err(|source| Error::Link { item, source })
+        w.write()
+            .await
+            .map_err(|source| Error::Link { item, source })
     }
 
     /// Blinks LD4 at full brightness for `duration` (up to 10 minutes), then shows its mode again; an error while
@@ -125,4 +129,36 @@ impl Nucleo {
             rtt_us: (after - before) as f64 / 1000.0,
         })
     }
+}
+
+/// One line for a clock check and the connection's steering status:
+/// `Locked (Host), residual +0.21 ms ± 1.10 ms, slew 0 µs, error ≤ 2.00 ms, rate -312.4 ppm, fit rms 0.35 ms`.
+pub fn clock_line(check: &ClockCheck, steering: Option<&Status>) -> String {
+    let s = &check.status;
+    let mut line = format!("{:?}", s.state);
+    if let Some(source) = &s.source {
+        line.push_str(&format!(" ({source:?})"));
+    }
+    match check.residual_us {
+        Some(r) => line.push_str(&format!(
+            ", residual {:+.2} ms ± {:.2} ms",
+            r / 1000.0,
+            check.rtt_us / 2000.0
+        )),
+        None => line.push_str(", no shared time"),
+    }
+    if let Some(slew) = s.slew_us {
+        line.push_str(&format!(", slew {slew} µs"));
+    }
+    if let Some(error) = &s.error {
+        line.push_str(&format!(", error ≤ {:.2} ms", error.to_f64() * 1e3));
+    }
+    if let Some(fit) = steering.and_then(|st| st.fit.as_ref()) {
+        line.push_str(&format!(
+            ", rate {:+.1} ppm, fit rms {:.2} ms",
+            (fit.slope - 1.0) * 1e6,
+            fit.residual_rms / 1e6
+        ));
+    }
+    line
 }

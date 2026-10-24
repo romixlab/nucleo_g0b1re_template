@@ -8,8 +8,8 @@
 //! The time driver is TIM4 (`time-driver-tim4` in Cargo.toml), named explicitly: `time-driver-any` picks one by
 //! embassy's own order and may take TIM2.
 
-use bedrock_led::{Indication, Pwm, SharedTime};
 pub use bedrock_led::{DEFAULT_PEAK, Mode, look};
+use bedrock_led::{Indication, Pwm, SharedTime};
 use embassy_stm32::Peri;
 use embassy_stm32::gpio::OutputType;
 use embassy_stm32::peripherals::{PA5, TIM2};
