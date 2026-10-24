@@ -6,6 +6,9 @@ set windows-shell := ["cmd.exe", "/c"]
 
 chip := "STM32G0B1RETx"
 fw_dir := "firmware/target/thumbv6m-none-eabi"
+# The probe `just pins` uses: the Nucleo-64's own ST-LINK/V2-1 (0483:374b), never another probe on the PC; with two
+# Nucleos attached, G0B1RE_PROBE=SERIAL (`probe-rs list`) picks one
+probe := "0483:374b" + if env("G0B1RE_PROBE", "") == "" { "" } else { ":" + env("G0B1RE_PROBE") }
 
 default:
     @just --list
@@ -52,6 +55,10 @@ run *args:
 # Build, flash and run the dev firmware showing the defmt log plus live counters as they change (cnt run; cargo install cnt_cli)
 cnt *args:
     cd firmware && cargo build && cnt run {{args}}
+
+# Drive, pull and read every free pin live, laid out on the headers (ww pins tui over RTT); quitting releases them
+pins *args:
+    ww --rtt {{chip}} --probe {{probe}} pins tui --board docs/board/nucleo_g0b1re.toml {{args}}
 
 # Build the release firmware
 build-fw:
