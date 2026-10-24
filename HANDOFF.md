@@ -36,6 +36,14 @@ Status 24 Oct 2026, ~14:00: code done and building, NOT yet run on the board. Br
 - OPEN, `log -f`: (a) starts with `--- 201 log messages lost (Store) ---` although `log` just printed the stored lines from 0.000 (follow resumes at pos 0, compare with ww_report::log::read which works); (b) the same frames printed twice and out of order (27.046 twice, then 26.076); (c) a SIGINT'd follow leaves the firmware to notice the host gone by PeerTimeout only. Look at ww_report/src/log.rs `read` (cursor) and examples/defmt_log in wire_weaver 059c3f8 for how to follow; a fault in ww_stream/ww_defmt_logger goes upstream (note for the parent), not worked around here.
 - Still to run: settings led-at-boot on + reset (LED on at boot) + settings reset, boot reboot, boot reboot --updater (then `just flash`, dfu last result), Python (`just test-py`, a script), boot-loop rescue (or 🧪).
 
+## Part 3 (24 Oct ~16:30)
+
+- `follow_log` fixed (client device.rs `InOrder`): a resume from pos 0 comes as two runs (backfill = store, live) interleaved; one defmt decoder over both garbled/duplicated lines. Now pieces are put into position order (BTreeMap by pos), resends skipped, decoder reset after a Gap and on Resumed with a new session. Verified on the board: no duplicates, in order. TODO: a unit test for `InOrder` (push out of order, resend, gap).
+- "--- N log messages lost (Store) ---" at the start is genuine: the reliable store drops what a host acknowledged, so after earlier reads the old positions are gone. Fine, maybe say so in the README.
+- UPSTREAM (tell the parent, wire_weaver): `ww_report::log::read` (used by `g0b1re log`, `report`) has the same two-run problem: prints the live run's lines first (1.514 before 0.000). Fix belongs in ww_report (same in-order logic), not here.
+- NEW BUG, reproducible: `timeout -s INT 15 g0b1re log -f` then the next g0b1re call -> the board had a Pin reset (boot 6 -> 7). SIGINT kills g0b1re with no clean disconnect; either the probe session is left in a state where the next attach resets (connect under reset?), or g0b1re/probe-rs resets on exit. Investigate: does `last-reset` alone after a killed follow reset it? Does Ctrl-C need a handler in the CLI that disconnects (tokio::signal::ctrl_c in select with follow_log, then board.disconnect())? That handler is the plain fix for (c) PeerTimeout too.
+- Gotcha: a Donguru CMSIS-DAP probe (c0de:cafe-1:204B319B5431) is attached now as well; never touch it, all our commands pin 0483:374b.
+
 ## Next
 
 1. Build check after rebase; `just run` on the board (full probe id!): boot log shows `boot: App, ...`, `log store: new session`, `boot: healthy (UpLongEnough)` after 10 s.
