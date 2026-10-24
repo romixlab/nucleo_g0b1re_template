@@ -8,17 +8,22 @@
 - Client `nucleo_g0b1re_client/src/sync.rs`: leds_mode/set_leds_mode, brightness/set_brightness, identify(Duration), clock_steering() (the connection's own auto steering, wire_weaver_client CLT-46, on by default), wait_clock_locked(timeout), clock_check() (shared_now vs PC UTC at mid round trip, ± rtt/2), clock_line().
 - CLI: `g0b1re leds show|mode|brightness|identify`, `g0b1re clock [--watch N] [--timeout S]`. Builds; not run.
 
+## Done since (24 Oct, second conversation)
+
+- 60d6f05 fix(api): snapshot of the released 0.2.0 (parent's ask; on top, not rebased: parent denied the rewrite). g0-pindiag has the same file (12bc08e), byte-identical.
+- Python: leds_mode/brightness properties, identify(), wait_clock_locked(), clock_check() dict; examples/clock.py.
+- Board run: flashed, `g0b1re clock` locks; leds commands work; TIM2 CCR1 ramps (breath). Lock never came with bedrock_sync's default 2 ms: host's error bound over RTT is ~4.2 ms (min_rtt/2 + 2 rms) -> firmware/src/sync.rs CONFIG lock_within_us 10 ms.
+- FEATURES FW-10 FW-11 API-4 HOST-6 PY-3; CHANGELOG [Unreleased].
+
 ## Next
 
-1. Board run (announce with `tpm work say g0-pindiag`, wait for go; it released the board last; its firmware is on it now): `just flash`, check defmt log, `g0b1re clock --watch 60`, leds commands, led on/off. Probe only 0483:374b:066AFF515754888367185041; never the J-Link.
-2. Measure the residual honestly over a few minutes (and RTT round trips); write numbers into README.
-3. Python: methods in `nucleo_g0b1re_py/src/lib.rs` (leds_mode, brightness, identify, clock_check returning a dict with state/residual_us/rtt_us) and `examples/clock.py` printing offset (slew) and residual; `just py-example clock`.
-4. Release build size check (`just lint` builds release); clippy host + firmware.
-5. FEATURES: FW-10 (breath), FW-11 (clock sync), API-4 (leds+clock), HOST/PY rows updated; CHANGELOG under [Unreleased]; README sections LED and clock.
-6. Squash the wip commits into proper conventional commits; `git rm HANDOFF.md`; `just test --changed`, `just lint`; `tpm work ready`.
+1. README "LED and clock" section with the 300 s numbers ($CLAUDE_JOB_DIR/tmp/clock300.txt).
+2. Squash wip commits into conventional commits; git rm HANDOFF.md; just test --changed, just lint; tpm work ready.
 
 ## Gotchas
 
 - The API macro reads the workspace Cargo.lock: after adding a dep run `cargo fetch` at the root first.
 - ww_si `i32` is not enabled in firmware: no `NumericValue::I32`.
 - Two Nucleos for the in-phase demo are not available: one board with residual numbers is the accepted proof.
+- PATH in this shell lacks ~/.cargo/bin and ~/.local/bin: export PATH=$HOME/.cargo/bin:$HOME/.local/bin:$PATH.
+- `led off`/`led blink` leave LD4 solid off until a reset (no breath command in the API).
