@@ -1,17 +1,34 @@
 # HANDOFF: g0-device-suite (P2528#23oct-1258g)
 
-Status 23 Oct 2026: research done, no code changed yet. Branch fast-forwarded onto g0-evo-check (b72ab9e, from gpd-omarchy). main has moved to 90fae0b (cnt-runner, v0.1.2): take it up with `tpm work rebase` when touching the same files.
+Status 24 Oct 2026, ~14:00: code done and building, NOT yet run on the board. Branch rebased onto main 244f2a1 (v0.1.3). Last commits: 9091e74 (probe fix), 265b429 (device suite). `just test` (workspace) and clippy (host, firmware) passed before the rebase; re-run `cargo build` in firmware/ and the workspace once first.
 
-## Findings
+## PROBE RULE (Roman, 24 Oct, after an incident)
 
-- bedrock_rom_boot (embedded_bedrock s/23oct2026-stm32-rom-boot 174c24c) with feature `ww-dfu` does not resolve as a git dependency: its ww_dfu / wire_weaver are path deps to `../../wire_weaver` ("no matching package named wire_weaver"). Without `ww-dfu` it resolves. Fix is BLD-8 (session bedrock-git-deps, ready): stm32-rom-boot must be rebased onto it. Parent told. Until then: develop against a temp checkout of rom-boot + BLD-8 (uncommitted `[patch]`/path override), commit the git form.
-- Model for everything: Donguru (`~/git/typec_dongle`): `donguru_api` `Device` sub-trait (firmware, last_reset, board, uid, label, counters, log, variant, settings, boot, dfu.node), firmware `fw/donguru/src/ww/device.rs`, `ww/boot.rs`, `log.rs` (ww_defmt_logger with RTT tee, PersistentRamRing store in `.uninit`, pump every 10 ms from the server task, `poll_streams`), `cnt = "0.5"` (counters_ram_buffer, ram_used_words, SIGNATURE_VERSION).
-- Moving firmware/last_reset/label under `device` is breaking: API 0.1.0 -> 0.2.0 (pre-1.0 minor bump), through `just api-check`, then `just api-save` at release.
-- Host side: ww_report (wire_weaver) decodes counters and the stored log from global-trait clients; `Commander` is Clone, so `DynClient::from_cmd(cmd.clone())` + `ww_report::clients::Contract::new` works on the Nucleo's connection. Log follow mode: typed `raw.device().log().frames_resume(..)` as in `donguru-core/src/log.rs`.
-- Board on this PC answers: DBGMCU_IDCODE 0x10006467 (DEV_ID 0x467 G0B1/G0C1, REV_ID 0x1000), FLASH_SIZE 0x0200 (512 KiB), package reg 0x1FFF7500 = 0x03010307. Variant plan: typed struct from DEV_ID, REV_ID (enum with Other) and flash size; check the REV_ID table in ES0548.
+- At ~13:10 a `timeout 25 cargo run` of this session (runner then had no `--probe`) ran while only the Donguru's J-Link (1366:0105) was attached; the Donguru's firmware got overwritten. NEVER touch the J-Link 1366:0105:000820102657.
+- The Nucleo is back: ST-LINK V2-1 `0483:374b:066AFF515754888367185041` (PID checked with `probe-rs list`). Every probe-rs command / cargo run passes `--probe 0483:374b:066AFF515754888367185041`. `.env` (gitignored, local) has `G0B1RE_PROBE=066AFF515754888367185041`, so `just run|cnt|flash|attach` pass the full id. Check `probe-rs list` before each board session.
+- 9091e74: runner `probe-rs run --chip STM32G0B1RE --probe 0483:374b`; just recipes pass `--probe 0483:374b[:$G0B1RE_PROBE]`, `set dotenv-load`. The client's `Probe::default()` only takes probes with USB id 0483:374b (`NUCLEO_PROBE`, `Probe::select("SERIAL" | "VID:PID[:SERIAL]")`); g0b1re `--probe` / `G0B1RE_PROBE` takes either form. Say this in the ready note.
+
+## Done (265b429)
+
+- API 0.2.0 (`just api-check` passes; 0.1.1 is refused with the right message): `device: Device` {firmware, last_reset, board, uid, label, counters, log, variant (property ro `Variant {dev_id, rev_id, revision: SiliconRevision {A, Unknown, future Other}, flash_kib}`), settings (`led_at_boot: bool` rw, `reset()`), boot (BootControl), dfu (`Dfu { node }`)}. led_on/led_off stay at the root. `just api-save` only at release.
+- Firmware: `src/log.rs` (ww_defmt_logger + RTT tee, owns `rtt_init!`: up0 defmt, up1 ww_up, down0 ww_down; store in `.uninit`, pump every 10 ms), `src/boot.rs` (bedrock_rom_boot: `early()` first in main, `after_init` + rescue + reboot task + healthy after 10 s), `src/ww/device.rs` (all device handlers + consts), `src/ww.rs` (server loop: select3 of server/pump/settings, `poll_streams`, log detach on link down; handler_model async only for label/settings). memory.x BKPSRAM 0x10 + CNT_BKP 4 words (BKP4R = boot word). Settings: `led_at_boot` slot 1 (LED level at boot in main.rs), `reset_to_defaults`. bedrock_rom_boot + bedrock_crash pinned from GitHub embedded_bedrock 63f5fec (BLD-8 landed), no local patch.
+- Board revision served: "C02", RevisionSource::Assumed (docs/board TOML: MB1360 rev C02); serial = uid hex.
+- Client: `nucleo_g0b1re_client/src/device.rs` (board, uid, variant, counters/log via ww_report with ELF found by build id through cnt_core, follow_log, led_at_boot/set/reset_settings, boot_state, reboot, dfu_node, report); `Nucleo` holds a `ww_report::clients::Contract` built from `DynClient::from_cmd(raw.cmd.clone())`. New Error variants Device, Elf, Decode; `call_fallible` helper.
+- CLI: firmware, board, uid, variant, counters [--reset ram|bkp] [--force], log [-f] [--force], settings show|led-at-boot on|off|reset, boot state|reboot [--updater], dfu, report [--force]; info shows board + chip line too. `--elf` doubles as the decode ELF.
+- Python: board() dict, uid() list, variant() dict, counters() dict, reset_counters("ram"|"bkp"), log() lines, led_at_boot property, reset_settings(), boot_state(), reboot(updater=False) (disconnects), dfu_node(), report(). Internal helper renamed `nucleo()`.
 
 ## Next
 
-1. API (task 1): `Device` sub-trait + `Dfu`, `Settings` (what settings a Nucleo has: at least `reset`), variant type; bump to 0.2.0.
-2. Firmware: log.rs (rtt_init moves into it: up 0 defmt tee, up 1 ww_up, down 0 ww_down), cnt 0.5, bedrock_rom_boot wiring (early() first, after_init(), rescue on Start::Rescue, reboot_when_asked task, healthy_watch 10 s: no USB, so UpLongEnough, or mark healthy when a host connects over RTT), uid/board/variant consts.
-3. Client / CLI / Python methods, README steps, board run, FEATURES (API-3 FW-9 HOST-5 PY-2 claimed), CHANGELOG.
+1. Build check after rebase; `just run` on the board (full probe id!): boot log shows `boot: App, ...`, `log store: new session`, `boot: healthy (UpLongEnough)` after 10 s.
+2. Every g0b1re subcommand against the board (stop `just run` first: one probe user): info, firmware, board, uid, variant (expect 0x467 rev A 0x1000, 512 KiB), counters (+ --reset), log, log -f, settings (led-at-boot on, reset board, LED on after boot; settings reset), boot state, dfu, report, boot reboot, boot reboot --updater (then probe-rs/`just flash` brings the firmware back; check `dfu` shows last result), label, last-reset. Python: `just py` / a quick script with the same calls; `just test-py`.
+3. Boot-loop rescue: worth one test (e.g. a temporary panic early, 4 boots -> ROM; dfu node shows Recovery) or 🧪 with the reason. Gotcha written in src/boot.rs: 4 flashes within 10 s each also land in the ROM; next flash recovers.
+4. README: a "Device" section with a step per item (the subcommands above), how the ROM bootloader is reached on a Nucleo (USB DFU on PA11/PA12 at CN10 morpho, not wired to a connector: a USB cable to those pins; else the probe always works; check AN2606 for G0B1's other ROM interfaces e.g. USART on PA2/PA3 = ST-LINK VCP, say only what is verified). Update the `g0b1re info` line and the Python example block.
+5. FEATURES.md: ids API-3 FW-9 HOST-5 PY-2 (claimed earlier) with status; CHANGELOG [Unreleased]: Added (device suite, one entry per user-visible change), Changed (API 0.2.0 breaking: firmware/last_reset/label moved under device), and the probe Fixed entry is in already.
+6. Before `tpm work ready`: drop the HANDOFF commits (2739adb, c942f8f and this one) from the branch (Roman's rule: no HANDOFF.md commits in what goes ready; own unpushed branch, rebase -i is not available: use `git rebase --onto` or recreate with cherry-picks) and `git rm HANDOFF.md`; `just test --changed`, `just lint`, `just test-py`. Ready note mentions the probe rule (runner and recipes pin 0483:374b).
+
+## Gotchas
+
+- PATH in this shell lacks ~/.cargo/bin and ~/.local/bin: `export PATH=$HOME/.cargo/bin:$HOME/.local/bin:$PATH`.
+- `ww api scaffold` panics on this API crate (crate_walker todo!, git deps): write handlers by hand, the compiler lists what's missing.
+- Probe in `variant()`: DBGMCU needs RCC_APBENR1.DBGEN (set in the handler); FLASH_SIZE at 0x1FFF75E0.
+- ES0548 lists only REV_ID 0x1000 (rev A) for G0B1/G0C1.
