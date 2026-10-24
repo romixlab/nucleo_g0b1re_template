@@ -17,6 +17,16 @@ Status 24 Oct 2026, ~14:00: code done and building, NOT yet run on the board. Br
 - CLI: firmware, board, uid, variant, counters [--reset ram|bkp] [--force], log [-f] [--force], settings show|led-at-boot on|off|reset, boot state|reboot [--updater], dfu, report [--force]; info shows board + chip line too. `--elf` doubles as the decode ELF.
 - Python: board() dict, uid() list, variant() dict, counters() dict, reset_counters("ram"|"bkp"), log() lines, led_at_boot property, reset_settings(), boot_state(), reboot(updater=False) (disconnects), dfu_node(), report(). Internal helper renamed `nucleo()`.
 
+## Board run 24 Oct ~15:00 (after the handoff, paused at tpm soft stop)
+
+- Builds clean after the rebase (firmware dev, workspace). Flashed with `probe-rs run --probe 0483:374b:066AFF515754888367185041`: boot log OK (`boot: App, 1 boots not yet healthy`, `log store: session 10001 continued`, `boot: healthy (UpLongEnough)` at 10.0 s).
+- g0b1re against the board works for info, firmware, board, uid, variant, label, last-reset. Found, to fix next:
+  - variant: device id read as 0x6467, must be 0x467 (DEV_ID mask in `src/ww/device.rs` should be `idcode & 0xFFF`); then "unknown device" becomes the G0B1/G0C1 name.
+  - `board` and `last-reset` (and the `last reset` line of `info`) print Rust Debug (`BoardSummaryOwned {..}`, `ResetRecordOwned {..}`): print plain lines like `info` does.
+- Gotcha: `probe-rs run` without a TTY ignores SIGINT/SIGTERM after "Received Ctrl+C, exiting" (hangs in a futex): run it with output to a file and `kill -9` it; a `timeout` on `just run` leaves probe-rs behind. Flash of the dev build takes ~16 s.
+- main moved to dbae06f (v0.1.4, g0-evo-check landed): `tpm work rebase` before ready.
+- Still to run on the board: counters (+ --reset), log, log -f, settings, boot state, dfu, report, boot reboot, boot reboot --updater, led, label set; Python.
+
 ## Next
 
 1. Build check after rebase; `just run` on the board (full probe id!): boot log shows `boot: App, ...`, `log store: new session`, `boot: healthy (UpLongEnough)` after 10 s.
