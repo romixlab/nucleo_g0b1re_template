@@ -27,6 +27,15 @@ Status 24 Oct 2026, ~14:00: code done and building, NOT yet run on the board. Br
 - main moved to dbae06f (v0.1.4, g0-evo-check landed): `tpm work rebase` before ready.
 - Still to run on the board: counters (+ --reset), log, log -f, settings, boot state, dfu, report, boot reboot, boot reboot --updater, led, label set; Python.
 
+## Board run, part 2 (24 Oct ~15:30, paused at the second soft stop)
+
+- Branch rebased onto main dbae06f with `git rebase --onto dbae06f efd35aa` (old tip kept as branch `keep/device-suite-1405`, parent's way; reset --hard was refused); the probe Fixed entry moved back under [Unreleased] (a7100d7).
+- 18e436d: variant DEV_ID masked to 11:0 (now `STM32G0B1/G0C1 (0x467) rev A (0x1000), 512 KiB flash` on the board); `board_line`, `reset_lines`, `node_lines` in the client, used by g0b1re info/board/last-reset/dfu. Verified on the board.
+- Checkpoint commit: `just run` and `just flash` add the ELF they flash with `cnt elf add` (shared dir ~/sync/ww-elf from ~/.config/ww/config.toml), so `g0b1re counters|log|report` decode from the repo root. `just flash` verified on the board; counters, `counters --reset ram`, log, label set/show, led on/blink/off, report, boot state (Confirmed), settings show, dfu all verified on the board.
+- Just after a `probe-rs reset`, the first g0b1re calls failed with "LinkSetup was not received ... after several retries" (5 in a row), then all worked: retry once more later to see whether it repeats (boot timing?).
+- OPEN, `log -f`: (a) starts with `--- 201 log messages lost (Store) ---` although `log` just printed the stored lines from 0.000 (follow resumes at pos 0, compare with ww_report::log::read which works); (b) the same frames printed twice and out of order (27.046 twice, then 26.076); (c) a SIGINT'd follow leaves the firmware to notice the host gone by PeerTimeout only. Look at ww_report/src/log.rs `read` (cursor) and examples/defmt_log in wire_weaver 059c3f8 for how to follow; a fault in ww_stream/ww_defmt_logger goes upstream (note for the parent), not worked around here.
+- Still to run: settings led-at-boot on + reset (LED on at boot) + settings reset, boot reboot, boot reboot --updater (then `just flash`, dfu last result), Python (`just test-py`, a script), boot-loop rescue (or 🧪).
+
 ## Next
 
 1. Build check after rebase; `just run` on the board (full probe id!): boot log shows `boot: App, ...`, `log store: new session`, `boot: healthy (UpLongEnough)` after 10 s.
