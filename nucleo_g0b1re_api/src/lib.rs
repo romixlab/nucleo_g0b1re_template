@@ -20,7 +20,7 @@
 //! there).
 #![no_std]
 
-use wire_weaver::prelude::*;
+use ww_api::prelude::*;
 
 /// nucleo_g0b1re device
 #[ww_api_root]
@@ -31,21 +31,17 @@ pub trait NucleoG0b1reApi {
     fn led_off();
 
     /// Device contract: firmware, last reset, board, ids, label, counters, log, variant, settings, boot, update node
-    #[since = "0.2.0"]
     ww_impl!(device: Device);
 
     /// Raw access to the pins the board leaves free (docs/board/nucleo_g0b1re-pins.md), for bring-up and pin tests
     /// (`ww pins tui`): one program at a time, every pin given back when it lets go or disconnects
-    #[since = "0.3.0"]
     ww_impl!(pins: ww_pin_diag::PinDiag);
 
     /// LD4 as one indication: global mode, brightness, identify. It breathes by default, in phase with other boards
     /// once `clock` is steered.
-    #[since = "0.4.0"]
     ww_impl!(leds: ww_indication::Indication);
     /// Device clock: local time (U32 µs, wraps every 71.6 minutes), a host's steer points onto UTC (`host_sync`).
     /// No sync line.
-    #[since = "0.4.0"]
     ww_impl!(clock: ww_timebase::Clock);
 }
 
@@ -90,11 +86,11 @@ pub trait Dfu {
 #[ww_trait]
 pub trait Settings {
     /// The LED after boot: on (`true`) or off, default off
-    #[errors(Fault)]
-    property!(rw led_at_boot: bool, CommonError<'i>);
+    #[errors(CommonError(Fault))]
+    property!(rw led_at_boot: bool);
     /// Every setting back to its default, the label too
-    #[errors(Fault)]
-    fn reset() -> Result<(), CommonError<'i>>;
+    #[errors(CommonError(Fault))]
+    fn reset();
 }
 
 /// The chip a board carries, see [`Device::variant`]: every Nucleo-G0B1RE has an STM32G0B1RET6, what can differ is
@@ -125,10 +121,8 @@ pub enum SiliconRevision {
     /// Revision A, REV_ID 0x1000
     A,
     /// Revision Z, REV_ID 0x1001, marked Z or 3
-    #[since = "0.5.0"]
     Z,
     /// Revision Y, REV_ID 0x1003, marked Y or 4
-    #[since = "0.5.0"]
     Y,
 }
 

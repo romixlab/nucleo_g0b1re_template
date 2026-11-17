@@ -22,7 +22,8 @@ use wire_weaver::prelude::*;
 use wire_weaver::{MessageSink, WireWeaverAsyncApiBackend};
 use ww_device::rtt::{RttBuffers, RttConfig, RttServer, rtt_server};
 use ww_device::{EmbassyClock, LinkConfig, LinkEvent};
-use ww_pin_diag::{Level, PinDiagError, PointState};
+use ww_pin_diag::{Level, PinDiagError, PointState, TestPoint};
+use ww_si::Index;
 use ww_uid::{UidKind, UidSource, UniqueId};
 
 /// Longest WireWeaver message the device accepts and can reply with (reported to the host). The RTT up channel
@@ -120,22 +121,30 @@ impl ServerState {
     fn pins_set(
         &mut self,
         _cx: &mut Context<'_, impl EventOut>,
-        point: u16,
+        point: Index<TestPoint, u16>,
         state: PointState,
-    ) -> RpcResult<Result<(), PinDiagError<'_>>> {
+    ) -> RpcResult<Result<(), Error<'_, PinDiagError<'_>>>> {
+        let point = point.get();
         Ready(
             self.pins
                 .set(point, state)
-                .inspect_err(|e| refused(point, e)),
+                .inspect_err(|e| refused(point, e))
+                .map_err(Error::Api),
         )
     }
 
     fn pins_read(
         &mut self,
         _cx: &mut Context<'_, impl EventOut>,
-        point: u16,
-    ) -> RpcResult<Result<Level, PinDiagError<'_>>> {
-        Ready(self.pins.read(point).inspect_err(|e| refused(point, e)))
+        point: Index<TestPoint, u16>,
+    ) -> RpcResult<Result<Level, Error<'_, PinDiagError<'_>>>> {
+        let point = point.get();
+        Ready(
+            self.pins
+                .read(point)
+                .inspect_err(|e| refused(point, e))
+                .map_err(Error::Api),
+        )
     }
 
     fn pins_release_all(&mut self, _cx: &mut Context<'_, impl EventOut>) -> RpcResult<()> {
@@ -199,7 +208,9 @@ impl WireWeaverAsyncApiBackend for ServerState {
 fn link_config() -> LinkConfig<'static> {
     LinkConfig::new(
         nucleo_g0b1re_api::NUCLEO_G_0_B_1_RE_API_FULL_GID,
+        nucleo_g0b1re_api::NUCLEO_G_0_B_1_RE_API_WIRE_VERSION,
         server_impl::api_hash(),
+        server_impl::image_facts(),
         ww_client_server::COMPACT_VERSION,
     )
 }

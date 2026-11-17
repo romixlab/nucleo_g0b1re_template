@@ -108,7 +108,7 @@ scans the RAM for the RTT control block (about 1.5 s through an ST-LINK); `--elf
 (`g0b1re probes` lists them, and the shell completes the serials: `source <(COMPLETE=bash g0b1re)`).
 
 `cnt tui --chip STM32G0B1RETx` shows the event counters; `ww` (the WireWeaver CLI,
-`cargo install --git https://github.com/vhrdtech/wire_weaver wire_weaver_cli`) can introspect and call any API
+`cargo install --git https://github.com/vhrdtech/ww_tools ww`) can introspect and call any API
 without the generated client: `ww --rtt STM32G0B1RETx introspect`.
 
 ## Device
@@ -153,7 +153,7 @@ lands in the ROM bootloader, the next reset or flash comes back.
 
 ## Pins
 
-The firmware serves `pins` ([`ww_pin_diag::PinDiag`](https://github.com/vhrdtech/wire_weaver/blob/master/docs/std_library/ww_pin_diag.md)):
+The firmware serves `pins` ([`ww_pin_diag::PinDiag`](https://github.com/vhrdtech/ww_stdlib/blob/main/docs/ww_pin_diag.md)):
 raw access to every pin [the pin table](docs/board/nucleo_g0b1re-pins.md) marks free, named as there, plus PC13
 (B1) to read. The SWD pins, the virtual COM port, the LED, the clock pins and reset are not in it. A pin stays in
 analog mode, as after reset, until a host sets or reads it, and goes back there when the host releases the pins,
