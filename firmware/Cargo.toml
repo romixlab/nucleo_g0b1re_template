@@ -3,6 +3,10 @@ name = "nucleo_g0b1re"
 version = "0.1.0"
 edition = "2024"
 
+[package.metadata.wire_weaver]
+# the wire version of the settings records this firmware stores in flash (EVO-31)
+wire = "w1.0"
+
 # standalone crate: keeps an enclosing Cargo workspace from claiming it
 [workspace]
 
